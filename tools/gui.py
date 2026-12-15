@@ -36,6 +36,13 @@ except ImportError:                                    # fall back to click-to-b
 
 
 
+try:                                                   # anonymous crash reports (README: Crash reports)
+    import crash_report
+    crash_report.install('Barrel-Blast-Patch')
+except Exception:                                      # optional: never a reason not to start
+    pass
+
+
 def find_wit():
     """A wit bundled with this app (PyInstaller build) wins over PATH."""
     name = 'wit.exe' if os.name == 'nt' else 'wit'
