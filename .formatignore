@@ -1,0 +1,2 @@
+# Paths (directories or files) that the formatters must leave alone.
+# Third-party and generated code is kept byte-for-byte.

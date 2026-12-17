@@ -28,53 +28,49 @@
 typedef unsigned int u32;
 typedef unsigned char u8;
 
-#define W(p, off)   (*(volatile u32 *)((u8 *)(p) + (off)))
-#define B(p, off)   (*(volatile u8 *)((u8 *)(p) + (off)))
+#define W(p, off)    (*(volatile u32 *)((u8 *)(p) + (off)))
+#define B(p, off)    (*(volatile u8 *)((u8 *)(p) + (off)))
 
-#define KPAD_SIZE   0x84
-#define STATE       ((volatile u8 *)0x80001860)   /* scratch +0x40: 4 x {prev, count, sign, pad} */
+#define KPAD_SIZE    0x84
+#define STATE        ((volatile u8 *)0x80001860) /* scratch +0x40: 4 x {prev, count, sign, pad} */
 
-#define CL_HOLD     0x60
-#define CL_LSTICK_X 0x6C
-#define CL_LSTICK_Y 0x70
-#define CL_TRIG_L   0x7C
-#define NC_STICK_X  0x60
-#define NC_STICK_Y  0x64
-#define NC_ACC_X    0x68
-#define NC_ACC_Y    0x6C
-#define NC_ACC_Z    0x70
-#define NC_ACC_VAL  0x74
-#define NC_ACC_SPD  0x78
-#define DEV_TYPE    0x5C
+#define CL_HOLD      0x60
+#define CL_LSTICK_X  0x6C
+#define CL_LSTICK_Y  0x70
+#define CL_TRIG_L    0x7C
+#define NC_STICK_X   0x60
+#define NC_STICK_Y   0x64
+#define NC_ACC_X     0x68
+#define NC_ACC_Y     0x6C
+#define NC_ACC_Z     0x70
+#define NC_ACC_VAL   0x74
+#define NC_ACC_SPD   0x78
+#define DEV_TYPE     0x5C
 
-#define LEFT_BUTTONS  (0x2000 | 0x0080 | 0x0008 | 0x0004)   /* L, ZL, X, ZR */
-#define TRIG_ON       0x3E20A0A1        /* 40/255 = 0.157f */
-#define F_10          0x41200000        /* 10.0f */
-#define F_M10         0xC1200000        /* -10.0f */
+#define LEFT_BUTTONS (0x2000 | 0x0080 | 0x0008 | 0x0004) /* L, ZL, X, ZR */
+#define TRIG_ON      0x3E20A0A1                          /* 40/255 = 0.157f */
+#define F_10         0x41200000                          /* 10.0f */
+#define F_M10        0xC1200000                          /* -10.0f */
 
 void cc_convert(u32 count, u8 *entry, u32 chan)
 {
     volatile u8 *st;
     u32 i;
 
-    if (chan > 3 || count > 16)
-        return;
+    if (chan > 3 || count > 16) return;
     st = STATE + chan * 4;
 
     for (i = 0; i < count; i++, entry += KPAD_SIZE) {
         u32 buttons, lx, ly, press;
 
-        if (B(entry, DEV_TYPE) != 2)
-            continue;
+        if (B(entry, DEV_TYPE) != 2) continue;
 
         buttons = W(entry, CL_HOLD);
         lx = W(entry, CL_LSTICK_X);
         ly = W(entry, CL_LSTICK_Y);
-        press = (buttons & LEFT_BUTTONS) ||
-                (!(W(entry, CL_TRIG_L) & 0x80000000) && W(entry, CL_TRIG_L) > TRIG_ON);
+        press = (buttons & LEFT_BUTTONS) || (!(W(entry, CL_TRIG_L) & 0x80000000) && W(entry, CL_TRIG_L) > TRIG_ON);
 
-        if (press && !st[0])
-            st[1] = 6;                  /* new press: start a stroke */
+        if (press && !st[0]) st[1] = 6; /* new press: start a stroke */
         st[0] = press ? 1 : 0;
 
         W(entry, NC_STICK_X) = lx;
