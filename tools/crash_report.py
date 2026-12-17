@@ -9,6 +9,7 @@ It uses only the standard library, runs in the background, gives up after a few 
 from starting or working. To switch it off, set the environment variable DO_NOT_TRACK=1 (or NO_CRASH_REPORT=1), or
 create an empty file called .wii-patches-no-crash-report in your home folder.
 """
+
 import json
 import os
 import platform
@@ -44,7 +45,9 @@ def scrub(text, limit=600):
     # a home folder name (it can have spaces in it, and error messages double the backslashes) goes first
     text = re.sub(r"(?i)(?<!\w)(?:[a-z]:[\\/]+users[\\/]+|/users/|/home/)[^\\/\r\n]+", "", text)
     # any other absolute path (/tmp/x/disc.wbfs, C:\\Games\\disc.wbfs) shrinks to its file name
-    text = re.sub(r"(?<![\w.~)])(?:[A-Za-z]:[\\/]+|[\\/]+)(?:[^\s'\"<>|:*?\\/]+[\\/]+)+([^\s'\"<>|:*?\\/]*)", r"\1", text)
+    text = re.sub(
+        r"(?<![\w.~)])(?:[A-Za-z]:[\\/]+|[\\/]+)(?:[^\s'\"<>|:*?\\/]+[\\/]+)+([^\s'\"<>|:*?\\/]*)", r"\1", text
+    )
     text = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "x.x.x.x", text)
     text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "<email>", text)
     return text[:limit]
@@ -53,6 +56,7 @@ def scrub(text, limit=600):
 def build_name():
     try:
         from build_info import BUILD  # written by the release workflow
+
         return str(BUILD)
     except Exception:
         return "dev"
@@ -78,6 +82,7 @@ def _log_lines(count=25):
     """The last lines of the window's log box, if it has one."""
     try:
         import tkinter
+
         root = getattr(tkinter, "_default_root", None)
         if root is None:
             return []
@@ -111,15 +116,30 @@ def _base_event(level):
 
 def exception_event(exc_type, exc, tb, handled=False, mechanism="excepthook"):
     import traceback
+
     event = _base_event("error" if handled else "fatal")
     frames = []
     for filename, line, func, _text in traceback.extract_tb(tb)[-40:]:  # oldest call first, as Sentry wants it
         name = os.path.basename(filename)
-        frames.append({"filename": name, "function": func, "lineno": line,
-                       "in_app": not ("site-packages" in filename or name.startswith(("tkinter", "threading", "runpy")))})
-    event["exception"] = {"values": [{
-        "type": exc_type.__name__, "module": exc_type.__module__, "value": scrub(exc),
-        "mechanism": {"type": mechanism, "handled": handled}, "stacktrace": {"frames": frames}}]}
+        frames.append(
+            {
+                "filename": name,
+                "function": func,
+                "lineno": line,
+                "in_app": not ("site-packages" in filename or name.startswith(("tkinter", "threading", "runpy"))),
+            }
+        )
+    event["exception"] = {
+        "values": [
+            {
+                "type": exc_type.__name__,
+                "module": exc_type.__module__,
+                "value": scrub(exc),
+                "mechanism": {"type": mechanism, "handled": handled},
+                "stacktrace": {"frames": frames},
+            }
+        ]
+    }
     lines = _log_lines()
     if lines:
         event["extra"] = {"log": lines}
@@ -131,7 +151,9 @@ def problem_event(title, text):
     title = scrub(title or "Problem", 80)
     text = scrub(text or "", 1500)
     rows = [line for line in text.splitlines() if line.strip()] or [""]
-    first = " ".join(rows[:2]) if rows[0].rstrip().endswith(":") and len(rows) > 1 else rows[0]  # "extract failed:" + what failed
+    first = (
+        " ".join(rows[:2]) if rows[0].rstrip().endswith(":") and len(rows) > 1 else rows[0]
+    )  # "extract failed:" + what failed
     event["logentry"] = {"formatted": ("%s: %s" % (title, first))[:300]}
     event["fingerprint"] = ["problem", title, re.sub(r"\d+", "N", first)[:120]]
     event["tags"]["dialog"] = title
@@ -145,11 +167,16 @@ def problem_event(title, text):
 def envelope(event):
     body = json.dumps(event).encode("utf-8")
     head = {"event_id": event["event_id"], "sent_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    return (json.dumps(head) + "\n" + json.dumps({"type": "event", "length": len(body)}) + "\n").encode("utf-8") + body + b"\n"
+    return (
+        (json.dumps(head) + "\n" + json.dumps({"type": "event", "length": len(body)}) + "\n").encode("utf-8")
+        + body
+        + b"\n"
+    )
 
 
 def _ssl_context():
     import ssl
+
     ctx = ssl.create_default_context()
     try:
         if ctx.cert_store_stats().get("x509_ca"):
@@ -157,8 +184,12 @@ def _ssl_context():
     except Exception:
         pass
     # a frozen macOS or Linux build can come without CA certificates of its own: use the system's
-    for cafile in ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt",
-                   "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem"):
+    for cafile in (
+        "/etc/ssl/cert.pem",
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/ca-bundle.pem",
+    ):
         if os.path.exists(cafile):
             return ssl.create_default_context(cafile=cafile)
     return ctx
@@ -166,12 +197,19 @@ def _ssl_context():
 
 def send(event):
     import urllib.request
-    key, rest = DSN[len("https://"):].split("@", 1)
+
+    key, rest = DSN[len("https://") :].split("@", 1)
     host, project = rest.split("/", 1)
     auth = "Sentry sentry_version=7, sentry_client=wii-patches-crash-report/1, sentry_key=" + key
-    req = urllib.request.Request("https://%s/api/%s/envelope/" % (host, project), data=envelope(event),
-                                 headers={"Content-Type": "application/x-sentry-envelope", "X-Sentry-Auth": auth,
-                                          "User-Agent": "wii-patches-crash-report/1"})
+    req = urllib.request.Request(
+        "https://%s/api/%s/envelope/" % (host, project),
+        data=envelope(event),
+        headers={
+            "Content-Type": "application/x-sentry-envelope",
+            "X-Sentry-Auth": auth,
+            "User-Agent": "wii-patches-crash-report/1",
+        },
+    )
     urllib.request.urlopen(req, timeout=5, context=_ssl_context()).read()
 
 
@@ -237,6 +275,7 @@ def install(app):
                 previous(exc_type, exc, tb)
             finally:
                 report_exception(exc_type, exc, tb, wait=True)
+
         sys.excepthook = excepthook
 
         if hasattr(threading, "excepthook"):
@@ -247,10 +286,12 @@ def install(app):
                     previous_thread(args)
                 finally:
                     report_exception(args.exc_type, args.exc_value, args.exc_traceback, mechanism="threading")
+
             threading.excepthook = thread_hook
 
         import tkinter
         from tkinter import messagebox
+
         original_callback = tkinter.Tk.report_callback_exception
 
         def report_callback_exception(self, exc, val, tb):
@@ -258,6 +299,7 @@ def install(app):
                 original_callback(self, exc, val, tb)
             finally:
                 report_exception(exc, val, tb, mechanism="tkinter")
+
         tkinter.Tk.report_callback_exception = report_callback_exception
 
         original_showerror = messagebox.showerror
@@ -265,22 +307,33 @@ def install(app):
         def showerror(title=None, message=None, **options):
             report_problem(title, message)
             return original_showerror(title, message, **options)
+
         messagebox.showerror = showerror
     except BaseException:
         pass  # reporting is optional: the patcher starts either way
 
 
 def _selftest():
-    ev = problem_event("Patch failed", "extract failed:\n/Users/bob/Games/Disc One.wbfs not found at 192.168.1.4 (bob@example.com)")
+    ev = problem_event(
+        "Patch failed", "extract failed:\n/Users/bob/Games/Disc One.wbfs not found at 192.168.1.4 (bob@example.com)"
+    )
     text = json.dumps(ev)
     for leak in ("/Users", "bob", "192.168", "Games/"):
         assert leak not in text, leak
     assert "Disc One.wbfs" in text and ev["tags"]["dialog"] == "Patch failed"
-    for raw in ("C:\\Users\\Bob Smith\\Desktop\\x.iso", "C:\\\\Users\\\\Bob Smith\\\\Desktop\\\\x.iso",
-                "/Users/Jane Doe/Games/x.iso", "/home/pat/.cache/t/x.iso", "'D:\\Games\\x.iso'"):
+    for raw in (
+        "C:\\Users\\Bob Smith\\Desktop\\x.iso",
+        "C:\\\\Users\\\\Bob Smith\\\\Desktop\\\\x.iso",
+        "/Users/Jane Doe/Games/x.iso",
+        "/home/pat/.cache/t/x.iso",
+        "'D:\\Games\\x.iso'",
+    ):
         cleaned = scrub("failed: " + raw)
         assert cleaned.endswith("x.iso") or cleaned.endswith("x.iso'"), (raw, cleaned)
-        assert not any(w in cleaned for w in ("Bob", "Jane", "pat", "Users", "Desktop", "Games", "home")), (raw, cleaned)
+        assert not any(w in cleaned for w in ("Bob", "Jane", "pat", "Users", "Desktop", "Games", "home")), (
+            raw,
+            cleaned,
+        )
     assert scrub("USA/Europe/Japan and a/b") == "USA/Europe/Japan and a/b"
     assert ev["fingerprint"][0] == "problem"
     try:
@@ -291,7 +344,10 @@ def _selftest():
     assert "bob" not in text and "x.iso" in text and ev2["level"] == "fatal"
     assert ev2["exception"]["values"][0]["stacktrace"]["frames"][-1]["function"] == "_selftest"
     head, item, body = envelope(ev2).split(b"\n", 2)
-    assert json.loads(item.decode())["length"] == len(body) - 1 and json.loads(body.decode())["event_id"] == ev2["event_id"]
+    assert (
+        json.loads(item.decode())["length"] == len(body) - 1
+        and json.loads(body.decode())["event_id"] == ev2["event_id"]
+    )
     old = os.environ.get("DO_NOT_TRACK")
     os.environ["DO_NOT_TRACK"] = "1"
     assert opted_out()

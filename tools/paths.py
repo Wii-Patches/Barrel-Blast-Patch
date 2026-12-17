@@ -9,6 +9,7 @@ variable), so no script carries a hardcoded path.
              DOL against this before writing anything, so a wrong/foreign
              dump fails loudly instead of silently corrupting.
 """
+
 import os
 
-DKBB_DOL = os.environ.get('DKBB_DOL', 'dumps/RDKE01/sys/main.dol')
+DKBB_DOL = os.environ.get("DKBB_DOL", "dumps/RDKE01/sys/main.dol")

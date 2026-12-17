@@ -1,0 +1,45 @@
+name: Format C
+
+# Pull requests: fail if any C file is not formatted.
+# Pushes to main: format the tree and commit the result back automatically.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: format-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned clang-format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install -q clang-format==23.1.8
+          echo "$RUNNER_TEMP/clang-format/bin" >> "$GITHUB_PATH"
+
+      - name: Check formatting (pull request)
+        if: github.event_name == 'pull_request'
+        run: scripts/format_c.sh --check
+
+      - name: Format and commit (push)
+        if: github.event_name != 'pull_request'
+        run: |
+          scripts/format_c.sh
+          if git diff --quiet; then
+            echo "Already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "style: apply clang-format"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

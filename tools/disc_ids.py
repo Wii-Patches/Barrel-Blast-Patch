@@ -11,5 +11,4 @@ def match_disc_id(disc_id, supported):
         return None
     if disc_id in supported:
         return disc_id
-    return next((key for key in supported
-                 if len(key) == 6 and key[:4] == disc_id[:4]), None)
+    return next((key for key in supported if len(key) == 6 and key[:4] == disc_id[:4]), None)

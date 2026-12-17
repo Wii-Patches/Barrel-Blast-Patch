@@ -1,0 +1,48 @@
+name: Format Python
+
+# Pull requests: fail if any Python file is not formatted.
+# Pushes to the default branch: format the tree and commit the result back automatically.
+on:
+  push:
+    branches: [main]
+    paths: ["**.py", "ruff.toml", ".formatignore", "scripts/format_py.sh", ".github/workflows/format-python.yml"]
+  pull_request:
+    paths: ["**.py", "ruff.toml", ".formatignore", "scripts/format_py.sh", ".github/workflows/format-python.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: format-python-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned ruff
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install -q ruff==0.17.8
+          echo "$RUNNER_TEMP/ruff/bin" >> "$GITHUB_PATH"
+
+      - name: Check formatting (pull request)
+        if: github.event_name == 'pull_request'
+        run: scripts/format_py.sh --check
+
+      - name: Format and commit (push)
+        if: github.event_name != 'pull_request'
+        run: |
+          scripts/format_py.sh
+          if git diff --quiet; then
+            echo "Already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "style: apply ruff format"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

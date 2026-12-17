@@ -14,6 +14,7 @@ No console-side homebrew/hook is required for a plain memory read -- this
 is the same "dump" path used for live memory viewing/cheat searching while
 a retail game runs normally.
 """
+
 import serial
 import struct
 import sys
@@ -27,15 +28,15 @@ GCACK = 0xAA
 
 # (label, address, size in bytes)
 WATCHES = [
-    ("SIBUSY  0x80331538", 0x80331538, 4),   # si:: global transfer-busy flag; -1 = idle
-    ("SIPOLLSH 0x8033153c", 0x8033153c, 4),  # shadow of SIPOLL (SISetXY mirror)
-    ("TYPE[0] 0x80331550", 0x80331550, 4),   # per-channel cached SI type, chan 0
+    ("SIBUSY  0x80331538", 0x80331538, 4),  # si:: global transfer-busy flag; -1 = idle
+    ("SIPOLLSH 0x8033153c", 0x8033153C, 4),  # shadow of SIPOLL (SISetXY mirror)
+    ("TYPE[0] 0x80331550", 0x80331550, 4),  # per-channel cached SI type, chan 0
     ("TYPE[1] 0x80331554", 0x80331554, 4),
     ("TYPE[2] 0x80331558", 0x80331558, 4),
-    ("TYPE[3] 0x8033155c", 0x8033155c, 4),
-    ("SICOMCSR 0xcd006434", 0xcd006434, 4),  # hardware SI command/status reg
-    ("SISR     0xcd006438", 0xcd006438, 4),  # hardware SI status (per-channel error bits)
-    ("PEND[0] 0x803845b0", 0x803845b0, 4),   # per-channel queued-transfer sentinel (-1=none)
+    ("TYPE[3] 0x8033155c", 0x8033155C, 4),
+    ("SICOMCSR 0xcd006434", 0xCD006434, 4),  # hardware SI command/status reg
+    ("SISR     0xcd006438", 0xCD006438, 4),  # hardware SI status (per-channel error bits)
+    ("PEND[0] 0x803845b0", 0x803845B0, 4),  # per-channel queued-transfer sentinel (-1=none)
 ]
 
 
@@ -48,7 +49,7 @@ def read_mem(ser, start, end):
     ser.write(struct.pack(">II", start, end))
     data = ser.read(end - start)
     if len(data) != end - start:
-        raise IOError(f"short read: wanted {end-start}, got {len(data)}")
+        raise IOError(f"short read: wanted {end - start}, got {len(data)}")
     ser.write(bytes([GCACK]))
     return data
 
@@ -70,7 +71,7 @@ def main():
                 try:
                     data = read_mem(ser, addr, addr + size)
                     val = int.from_bytes(data, "big")
-                    hexval = f"0x{val:0{size*2}x}"
+                    hexval = f"0x{val:0{size * 2}x}"
                 except IOError as e:
                     hexval = f"ERR({e})"
                 changed = last.get(label) != hexval

@@ -33,6 +33,7 @@ Sizes: only codeB grows, and only the .ini form is affected. The DOL patcher
 (build.py) touches the SI poller and nothing else, so a baked main.dol is
 unaffected by any of this.
 """
+
 import os
 import struct
 import subprocess
@@ -40,7 +41,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INI = os.path.join(HERE, '..', 'codes', 'RDKE01.ini')
+INI = os.path.join(HERE, "..", "codes", "RDKE01.ini")
 
 CODEB = 0x80246588
 CODEA = 0x80248090
@@ -49,7 +50,7 @@ CODEC = 0x8024791C
 # ---------------------------------------------------------------- codeA fix
 # (word index, old, new) -- indices are into the code's body word list.
 CODEA_PATCHES = [
-    (26, 0x75208000, 0x71208000),   # andis. r0,r9,0x8000 -> andi.
+    (26, 0x75208000, 0x71208000),  # andis. r0,r9,0x8000 -> andi.
 ]
 
 # ---------------------------------------------------------------- codeC fix
@@ -58,15 +59,15 @@ CODEA_PATCHES = [
 # KPAD +0x108/+0x10c (which overruns into +0x10e/+0x10f, the ring index
 # and sample count that KPADiRead consumes).
 CODEC_PATCHES = [
-    (32, 0x895E005C, 0x895EFFFC),   # lbz  r10,0x5c(r30)  -> lbz  r10,-4(r30)
-    (36, 0x915E0108, 0x9141003C),   # stw  r10,0x108(r30) -> stw  r10,0x3c(r1)
-    (37, 0xC03E0108, 0xC021003C),   # lfs  f1,0x108(r30)  -> lfs  f1,0x3c(r1)
-    (38, 0xC05E006C, 0xC05E000C),   # lfs  f2,0x6c(r30)   -> lfs  f2,0xc(r30)
-    (41, 0xD85E0108, 0xD8410038),   # stfd f2,0x108(r30)  -> stfd f2,0x38(r1)
-    (42, 0x809E010C, 0x8081003C),   # lwz  r4,0x10c(r30)  -> lwz  r4,0x3c(r1)
-    (43, 0xC07E0070, 0xC07E0010),   # lfs  f3,0x70(r30)   -> lfs  f3,0x10(r30)
-    (46, 0xD87E0108, 0xD8610038),   # stfd f3,0x108(r30)  -> stfd f3,0x38(r1)
-    (47, 0x80BE010C, 0x80A1003C),   # lwz  r5,0x10c(r30)  -> lwz  r5,0x3c(r1)
+    (32, 0x895E005C, 0x895EFFFC),  # lbz  r10,0x5c(r30)  -> lbz  r10,-4(r30)
+    (36, 0x915E0108, 0x9141003C),  # stw  r10,0x108(r30) -> stw  r10,0x3c(r1)
+    (37, 0xC03E0108, 0xC021003C),  # lfs  f1,0x108(r30)  -> lfs  f1,0x3c(r1)
+    (38, 0xC05E006C, 0xC05E000C),  # lfs  f2,0x6c(r30)   -> lfs  f2,0xc(r30)
+    (41, 0xD85E0108, 0xD8410038),  # stfd f2,0x108(r30)  -> stfd f2,0x38(r1)
+    (42, 0x809E010C, 0x8081003C),  # lwz  r4,0x10c(r30)  -> lwz  r4,0x3c(r1)
+    (43, 0xC07E0070, 0xC07E0010),  # lfs  f3,0x70(r30)   -> lfs  f3,0x10(r30)
+    (46, 0xD87E0108, 0xD8610038),  # stfd f3,0x108(r30)  -> stfd f3,0x38(r1)
+    (47, 0x80BE010C, 0x80A1003C),  # lwz  r5,0x10c(r30)  -> lwz  r5,0x3c(r1)
 ]
 
 # ---------------------------------------------------------------- codeB fix
@@ -75,22 +76,24 @@ CODEC_PATCHES = [
 # fan-in by fallthrough and so stays GameCube-only -- channel 1 detection is
 # already broken upstream (`ori rX,rX,0x524` where an add was meant), which
 # is why 4-player is not shipped.
-CODEB_ENTRY_BRANCHES = [36, 38, 40]     # currently b +0x18 / +0x10 / +0x08
-CODEB_FANIN = 42                        # mulli r10,r3,0xc
-CODEB_COMMON = 53                       # lis r7,0x4120 -- shared drum logic
-CODEB_ORIG_IDX = 132                    # lwz r0,0x44(r1), the hooked instruction
+CODEB_ENTRY_BRANCHES = [36, 38, 40]  # currently b +0x18 / +0x10 / +0x08
+CODEB_FANIN = 42  # mulli r10,r3,0xc
+CODEB_COMMON = 53  # lis r7,0x4120 -- shared drum logic
+CODEB_ORIG_IDX = 132  # lwz r0,0x44(r1), the hooked instruction
 
-CC_ASM = os.path.join(HERE, '..', 'src', 'codeB_cc.s')
+CC_ASM = os.path.join(HERE, "..", "src", "codeB_cc.s")
 
 
 def parse_ini(path):
-    lines = [l.rstrip('\n') for l in open(path)]
+    lines = [l.rstrip("\n") for l in open(path)]
     head, codes, i = [], [], 0
-    while i < len(lines) and not lines[i].startswith('C2'):
-        head.append(lines[i]); i += 1
+    while i < len(lines) and not lines[i].startswith("C2"):
+        head.append(lines[i])
+        i += 1
     while i < len(lines):
         if not lines[i].strip():
-            i += 1; continue
+            i += 1
+            continue
         hdr = lines[i].split()
         addr = int(hdr[0][2:], 16) | 0x80000000
         nn = int(hdr[1], 16)
@@ -107,11 +110,11 @@ def parse_ini(path):
 def emit_ini(path, head, codes):
     out = list(head)
     for addr, words in codes:
-        assert len(words) % 2 == 0, f'{addr:#x}: odd word count {len(words)}'
-        out.append(f'C2{addr & 0x01FFFFFF:06X} {len(words)//2:08X}')
+        assert len(words) % 2 == 0, f"{addr:#x}: odd word count {len(words)}"
+        out.append(f"C2{addr & 0x01FFFFFF:06X} {len(words) // 2:08X}")
         for k in range(0, len(words), 2):
-            out.append(f'{words[k]:08X} {words[k+1]:08X}')
-    open(path, 'w').write('\n'.join(out) + '\n')
+            out.append(f"{words[k]:08X} {words[k + 1]:08X}")
+    open(path, "w").write("\n".join(out) + "\n")
 
 
 def apply(words, patches, label):
@@ -119,10 +122,11 @@ def apply(words, patches, label):
         got = words[idx]
         if got != old:
             raise AssertionError(
-                f'{label} word {idx}: expected {old:#010X}, found {got:#010X} '
-                f'-- this is not the code these offsets were computed against')
+                f"{label} word {idx}: expected {old:#010X}, found {got:#010X} "
+                f"-- this is not the code these offsets were computed against"
+            )
         words[idx] = new
-        print(f'  {label} [{idx:3d}] {old:08X} -> {new:08X}')
+        print(f"  {label} [{idx:3d}] {old:08X} -> {new:08X}")
 
 
 def branch(from_idx, to_idx):
@@ -133,71 +137,71 @@ def branch(from_idx, to_idx):
 
 def assemble(path):
     with tempfile.TemporaryDirectory() as tmp:
-        o = os.path.join(tmp, 'a.o')
-        b = os.path.join(tmp, 'a.bin')
-        dk = '/opt/devkitpro/devkitPPC/bin'
-        subprocess.run([f'{dk}/powerpc-eabi-as', '-mbig', '-mgekko', '-o', o, path], check=True)
-        subprocess.run([f'{dk}/powerpc-eabi-objcopy', '-O', 'binary', o, b], check=True)
-        data = open(b, 'rb').read()
-    return list(struct.unpack('>%dI' % (len(data) // 4), data))
+        o = os.path.join(tmp, "a.o")
+        b = os.path.join(tmp, "a.bin")
+        dk = "/opt/devkitpro/devkitPPC/bin"
+        subprocess.run([f"{dk}/powerpc-eabi-as", "-mbig", "-mgekko", "-o", o, path], check=True)
+        subprocess.run([f"{dk}/powerpc-eabi-objcopy", "-O", "binary", o, b], check=True)
+        data = open(b, "rb").read()
+    return list(struct.unpack(">%dI" % (len(data) // 4), data))
 
 
 def main():
     head, codes = parse_ini(INI)
     by_addr = {a: w for a, w in codes}
-    print(f'parsed {len(codes)} codes from {os.path.relpath(INI, HERE)}')
+    print(f"parsed {len(codes)} codes from {os.path.relpath(INI, HERE)}")
 
-    print('\ncodeA -- Classic Controller D-pad RIGHT:')
-    apply(by_addr[CODEA], CODEA_PATCHES, 'codeA')
+    print("\ncodeA -- Classic Controller D-pad RIGHT:")
+    apply(by_addr[CODEA], CODEA_PATCHES, "codeA")
 
-    print('\ncodeC -- rebase Classic Controller branch (r30 = base+0x60):')
-    apply(by_addr[CODEC], CODEC_PATCHES, 'codeC')
+    print("\ncodeC -- rebase Classic Controller branch (r30 = base+0x60):")
+    apply(by_addr[CODEC], CODEC_PATCHES, "codeC")
 
-    print('\ncodeB -- append Classic Controller drum branch:')
+    print("\ncodeB -- append Classic Controller drum branch:")
     b = by_addr[CODEB]
-    assert len(b) == 134, f'codeB is {len(b)} words, expected 134'
-    assert b[CODEB_ORIG_IDX] == 0x80010044, f'codeB[{CODEB_ORIG_IDX}] is not the hooked instruction'
-    assert b[CODEB_FANIN] == 0x1D43000C, 'codeB fan-in is not `mulli r10,r3,0xc`'
-    assert b[CODEB_COMMON] == 0x3CE04120, 'codeB common is not `lis r7,0x4120`'
+    assert len(b) == 134, f"codeB is {len(b)} words, expected 134"
+    assert b[CODEB_ORIG_IDX] == 0x80010044, f"codeB[{CODEB_ORIG_IDX}] is not the hooked instruction"
+    assert b[CODEB_FANIN] == 0x1D43000C, "codeB fan-in is not `mulli r10,r3,0xc`"
+    assert b[CODEB_COMMON] == 0x3CE04120, "codeB common is not `lis r7,0x4120`"
 
     cc = assemble(CC_ASM)
-    print(f'  assembled {CC_ASM.split("/")[-1]}: {len(cc)} words')
-    assert cc[-2:] == [0x48000000, 0x48000000], 'CC block must end with the two placeholder exit branches'
+    print(f"  assembled {CC_ASM.split('/')[-1]}: {len(cc)} words")
+    assert cc[-2:] == [0x48000000, 0x48000000], "CC block must end with the two placeholder exit branches"
 
     # new layout: [0..131] [b over_cc] [cc x30] [orig] [nop pad] [spare]
     jump_idx = 132
     cc_idx = 133
-    orig_idx = cc_idx + len(cc)          # 163
+    orig_idx = cc_idx + len(cc)  # 163
     body = b[:132]
     body.append(branch(jump_idx, orig_idx))
     body += cc
-    body.append(b[CODEB_ORIG_IDX])       # hooked instruction
+    body.append(b[CODEB_ORIG_IDX])  # hooked instruction
     if len(body) % 2 == 0:
-        body.append(0x60000000)          # pad to an even word count
-    body.append(0x60000000)              # spare: handler overwrites with `b back`
+        body.append(0x60000000)  # pad to an even word count
+    body.append(0x60000000)  # spare: handler overwrites with `b back`
 
     # patch the CC block's two exits
     exit_common = cc_idx + len(cc) - 2
     exit_back = cc_idx + len(cc) - 1
     body[exit_common] = branch(exit_common, CODEB_COMMON)
     body[exit_back] = branch(exit_back, CODEB_FANIN)
-    print(f'  [{exit_common:3d}] b common  -> {body[exit_common]:08X}')
-    print(f'  [{exit_back:3d}] b gc_si   -> {body[exit_back]:08X}')
+    print(f"  [{exit_common:3d}] b common  -> {body[exit_common]:08X}")
+    print(f"  [{exit_back:3d}] b gc_si   -> {body[exit_back]:08X}")
 
     # redirect the channel-detect fan-in through the CC check
     for idx in CODEB_ENTRY_BRANCHES:
         old = body[idx]
-        assert (old >> 26) == 18, f'codeB[{idx}] is not a branch: {old:#010X}'
+        assert (old >> 26) == 18, f"codeB[{idx}] is not a branch: {old:#010X}"
         body[idx] = branch(idx, cc_idx)
-        print(f'  [{idx:3d}] {old:08X} -> {body[idx]:08X}  (b cc_check)')
+        print(f"  [{idx:3d}] {old:08X} -> {body[idx]:08X}  (b cc_check)")
 
     assert len(body) % 2 == 0
-    print(f'  codeB: 134 -> {len(body)} words, NN {len(b)//2:#04x} -> {len(body)//2:#04x}')
+    print(f"  codeB: 134 -> {len(body)} words, NN {len(b) // 2:#04x} -> {len(body) // 2:#04x}")
     by_addr[CODEB][:] = body
 
     emit_ini(INI, head, codes)
-    print(f'\nwrote {INI}')
+    print(f"\nwrote {INI}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -17,31 +17,31 @@
  */
 typedef unsigned int u32;
 
-#define REG(a)      (*(volatile u32 *)(a))
-#define EXI1_CSR    REG(0xCD006814)
-#define EXI1_CR     REG(0xCD006820)
-#define EXI1_DATA   REG(0xCD006824)
-#define STAMP       REG(0x80001830)     /* scratch word 4 (poller uses 0-3) */
-#define Q_SAMPLES   (*(volatile unsigned short *)0x8000183C)  /* scratch +0x1C */
-#define Q_READS     (*(volatile unsigned short *)0x8000183E)  /* scratch +0x1E */
+#define REG(a)    (*(volatile u32 *)(a))
+#define EXI1_CSR  REG(0xCD006814)
+#define EXI1_CR   REG(0xCD006820)
+#define EXI1_DATA REG(0xCD006824)
+#define STAMP     REG(0x80001830)                          /* scratch word 4 (poller uses 0-3) */
+#define Q_SAMPLES (*(volatile unsigned short *)0x8000183C) /* scratch +0x1C */
+#define Q_READS   (*(volatile unsigned short *)0x8000183E) /* scratch +0x1E */
 
 /* Game globals: USA addresses by default; tools/inject_dol.py passes the
  * European / Japanese ones from tools/regions.py. */
 #ifndef KPAD_BASE
-#define KPAD_BASE   0x803C91C0          /* channel 0 KPAD struct */
+#define KPAD_BASE 0x803C91C0 /* channel 0 KPAD struct */
 #endif
 #ifndef SI_BUSY
-#define SI_BUSY     0x80331538          /* si:: busy flag, -1 idle */
+#define SI_BUSY 0x80331538 /* si:: busy flag, -1 idle */
 #endif
 #ifndef SI_TYPE
-#define SI_TYPE     0x80331550          /* si:: cached type, 4 channels */
+#define SI_TYPE 0x80331550 /* si:: cached type, 4 channels */
 #endif
 
 static __attribute__((noinline)) u32 exchange(u32 v)
 {
-    EXI1_CSR = 0xD0;                    /* device 0, 32 MHz */
+    EXI1_CSR = 0xD0; /* device 0, 32 MHz */
     EXI1_DATA = v;
-    EXI1_CR = 0x19;                     /* 2 bytes, read/write, start */
+    EXI1_CR = 0x19; /* 2 bytes, read/write, start */
     while (EXI1_CR & 1)
         ;
     v = EXI1_DATA;
@@ -72,7 +72,7 @@ static __attribute__((noinline)) void field(u32 tag, u32 v)
     put(' ');
 }
 
-void gecko_log(u32 chan)                /* r3 = KPADRead's channel */
+void gecko_log(u32 chan) /* r3 = KPADRead's channel */
 {
     u32 tb, i;
 
@@ -83,18 +83,18 @@ void gecko_log(u32 chan)                /* r3 = KPADRead's channel */
         Q_READS += 1;
     }
 
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    if (tb - STAMP < 12150000)          /* 0.2 s at 60.75 MHz */
+    __asm__ volatile("mftb %0" : "=r"(tb));
+    if (tb - STAMP < 12150000) /* 0.2 s at 60.75 MHz */
         return;
     STAMP = tb;
 
-    if (exchange(0x90000000) != 0x04700000)   /* USB Gecko ID check */
+    if (exchange(0x90000000) != 0x04700000) /* USB Gecko ID check */
         return;
 
-    field('B', REG(SI_BUSY));           /* si:: busy flag, -1 idle */
+    field('B', REG(SI_BUSY)); /* si:: busy flag, -1 idle */
     put('t');
     for (i = 0; i < 4; i++) {
-        hex(REG(SI_TYPE + i * 4));      /* si:: cached type */
+        hex(REG(SI_TYPE + i * 4)); /* si:: cached type */
         put(i < 3 ? ',' : ' ');
     }
     field('S', REG(0xCD006438));
@@ -130,25 +130,32 @@ void gecko_crash(u32 type, u32 *ctx, u32 dsisr, u32 dar)
 {
     u32 sp, i;
 
-    if (exchange(0x90000000) != 0x04700000)
-        return;
-    put('\r'); put('\n');
-    put('C'); put('R'); put('A'); put('S'); put('H'); put(' ');
-    hex(type); put(' ');
-    field('P', ctx[0x198 / 4]);         /* SRR0 */
-    field('M', ctx[0x19c / 4]);         /* SRR1 */
-    field('L', ctx[0x84 / 4]);          /* LR */
-    field('R', ctx[1]);                 /* r1 */
+    if (exchange(0x90000000) != 0x04700000) return;
+    put('\r');
+    put('\n');
+    put('C');
+    put('R');
+    put('A');
+    put('S');
+    put('H');
+    put(' ');
+    hex(type);
+    put(' ');
+    field('P', ctx[0x198 / 4]); /* SRR0 */
+    field('M', ctx[0x19c / 4]); /* SRR1 */
+    field('L', ctx[0x84 / 4]);  /* LR */
+    field('R', ctx[1]);         /* r1 */
     field('D', dsisr);
     field('A', dar);
-    put('B'); put('T');
+    put('B');
+    put('T');
     sp = ctx[1];
     for (i = 0; i < 10; i++) {
-        if (sp < 0x80000000 || sp >= 0x81800000 || (sp & 3))
-            break;
+        if (sp < 0x80000000 || sp >= 0x81800000 || (sp & 3)) break;
         put(' ');
-        hex(((u32 *)sp)[1]);            /* LR save word of this frame */
-        sp = ((u32 *)sp)[0];            /* back chain */
+        hex(((u32 *)sp)[1]); /* LR save word of this frame */
+        sp = ((u32 *)sp)[0]; /* back chain */
     }
-    put('\r'); put('\n');
+    put('\r');
+    put('\n');
 }
