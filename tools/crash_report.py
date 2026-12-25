@@ -24,6 +24,16 @@ SDK = {"name": "wii-patches.crash_report", "version": "1", "settings": {"infer_i
 
 # Error dialogs that are a slip of the user's, not a problem with the patcher.
 QUIET_TITLES = ("Not a file", "Nothing selected")
+# Trouble with the user's disc or computer that the dialog already explains: nothing to fix in the patcher.
+QUIET_PARTS = (
+    "[Errno 28]",  # the drive is full
+    "[WRITE FILE FAILED]",
+    "[WRONG FILE TYPE]",
+    "already has a patch in it",
+    "already in this disc",
+    "is not a Wii disc image",
+    "release this patcher knows",
+)
 MAX_REPORTS = 6  # per run
 
 _state = {"app": "Wii-Patches", "sent": 0, "seen": set(), "installed": False}
@@ -251,7 +261,7 @@ def report_exception(exc_type, exc, tb, handled=False, wait=False, mechanism="ex
 
 def report_problem(title, text):
     try:
-        if title in QUIET_TITLES:
+        if title in QUIET_TITLES or any(p in str(text) for p in QUIET_PARTS):
             return
         _dispatch(problem_event(title, text))
     except BaseException:
@@ -314,6 +324,7 @@ def install(app):
 
 
 def _selftest():
+    assert any(p in "Patch failed: [Errno 28] No space left on device" for p in QUIET_PARTS)
     ev = problem_event(
         "Patch failed", "extract failed:\n/Users/bob/Games/Disc One.wbfs not found at 192.168.1.4 (bob@example.com)"
     )
