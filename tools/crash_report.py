@@ -33,6 +33,11 @@ QUIET_PARTS = (
     "already in this disc",
     "is not a Wii disc image",
     "release this patcher knows",
+    "[READ FILE FAILED]",
+    "wd_open_disc()",
+    "No valid source file",
+    "is not the stock",
+    "no display name and no $DISPLAY",
 )
 MAX_REPORTS = 6  # per run
 
